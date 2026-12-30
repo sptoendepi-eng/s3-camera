@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>S3 one-tap camera</title>
+<meta name="claude:search" content="S3 one-tap camera: a vintage camera app with fifteen cameras and no sliders. A live 16:9 viewfinder with the look already on, photo and video, swipe to change camera, a shelf of camera pictures, and a roll of shots to save or delete. The VHS camera runs the picture through a simulated camcorder tape. Near-black screen with one red accent. Retro camcorder, digicam, disposable and film filters.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preload" href="cams.webp" as="image"><link rel="preload" href="filters.webp" as="image"><link rel="preload" href="looks.json" as="fetch" crossorigin>
+<link rel="preload" href="s3core.js" as="script"><link rel="preload" href="engine.js" as="script"><link rel="preload" href="tape.js" as="script"><link rel="preload" href="app.js" as="script">
+<style>
+:root{color-scheme:dark;--bg:#0c0c0d;--up:#1c1c1e;--tile:#38383b;--ink:#f4f4f2;--mid:#a0a0a4;--red:#ff3b2f;--pic:116px;--slot:107px;--icon:18px;--side:44px;--shoot:64px;--round:10px;--label:17px;--cols:3;--line:1.6}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button,.btn{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+svg{width:var(--icon);height:var(--icon);fill:none;stroke:currentColor;stroke-width:var(--line);stroke-linecap:round;stroke-linejoin:round;display:block}
+.sq{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
+.sq[aria-pressed=false]{color:var(--mid)}.sq[aria-pressed=true]{color:var(--red)}
+.pic{display:block;aspect-ratio:330/253;background:url(cams.webp) 0 0/300% 500% no-repeat}
+h1,h2{margin:0;font-weight:600;letter-spacing:-.01em;line-height:1.15}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<svg hidden><defs>
+<symbol id="i-flash" viewBox="0 0 24 24"><path d='M12.8 3.500 6.500 13h5l-.8 7.500L17.500 11h-5.200z'/></symbol>
+<symbol id="i-date" viewBox="0 0 24 24"><rect x='4.500' y='5.500' width='15' height='14' rx='3'/><path d='M4.500 10.500h15M9 3.500v3M15 3.500v3'/></symbol>
+<symbol id="i-flip" viewBox="0 0 24 24"><path d='M4.500 11a7.600 7.600 0 0 1 13.400-3.900M19.500 13a7.600 7.600 0 0 1-13.400 3.900'/><path d='M18.300 3.700v3.700h-3.700M5.700 20.300v-3.700h3.700'/></symbol>
+<symbol id="i-frame" viewBox="0 0 24 24"><rect x='3' y='7' width='18' height='10' rx='2.200'/></symbol>
+<symbol id="i-shelf" viewBox="0 0 24 24"><path d='M8.300 7.500 9.600 5h4.800l1.300 2.500'/><rect x='3.500' y='7.500' width='17' height='12' rx='2.600'/><circle cx='12' cy='13.500' r='3.200'/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d='M6.500 6.500l11 11M17.500 6.500l-11 11'/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M14.800 5.500 8.300 12l6.500 6.500"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3.800v10.700M7.900 10.700 12 14.800l4.100-4.100M4.800 15.800v1.700a2.700 2.700 0 0 0 2.700 2.700h9a2.700 2.700 0 0 0 2.700-2.700v-1.700"/></symbol>
+<symbol id="i-bin" viewBox="0 0 24 24"><path d="M4.800 6.700h14.400M9.500 6.500V5a1.200 1.200 0 0 1 1.200-1.200h2.600A1.200 1.200 0 0 1 14.500 5v1.500M6.500 6.900l.8 11.200a2.200 2.200 0 0 0 2.200 2.100h5a2.200 2.200 0 0 0 2.200-2.100l.8-11.200"/></symbol>
+<symbol id="i-roll" viewBox="0 0 24 24"><rect x='4' y='8' width='16' height='12' rx='2.600'/><path d='M6.500 5h11'/></symbol>
+<symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</defs></svg>
+
+<style>
+#cam{height:100%;max-width:720px;margin:auto;display:grid;grid-template:52px 1fr auto auto auto 1.15fr auto auto/minmax(0,1fr);grid-template-areas:"top" "." "find" "strip" "name" ".." "mode" "dock"}
+#top{grid-area:top;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 8px}
+#top div{display:flex;gap:2px}#top div:last-child{justify-content:flex-end}
+#clock{font-weight:600;font-size:16px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:8px}
+#clock.on::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--red)}
+#b-frame svg{transition:rotate .3s}.tall #b-frame svg{rotate:90deg}
+#finder{grid-area:find;position:relative;display:grid;place-items:center;touch-action:pan-y;aspect-ratio:auto}
+#frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#000}
+#frame::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1px #ffffff2e,inset 0 -1px #ffffff1f}
+#live{position:absolute;inset:0;width:100%;height:100%;display:block}
+#blink{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}#blink.on{animation:bl .24s ease-out}#blink.lit{background:#fff}@keyframes bl{0%,30%{opacity:1}}
+#start{position:absolute;left:50%;top:50%;translate:-50% -50%;height:44px;padding:0 18px;border-radius:22px;font-size:16px;background:var(--ink);color:var(--bg);font-weight:500;white-space:nowrap}
+#leave{position:absolute;right:8px;top:8px;background:#0c0c0dcc}
+</style>
+<main id="cam" aria-label="Camera">
+<div id="top">
+  <div><button class="sq" id="b-flash" aria-pressed="false" aria-label="Flash"><svg><use href="#i-flash"/></svg></button><button class="sq" id="b-date" aria-pressed="false" aria-label="Date on the picture"><svg><use href="#i-date"/></svg></button></div>
+  <h1 id="clock">S3</h1>
+  <div><button class="sq" id="b-frame" aria-label="Turn the frame"><svg><use href="#i-frame"/></svg></button><button class="sq" id="b-flip" aria-label="Flip camera"><svg><use href="#i-flip"/></svg></button></div>
+</div>
+<div id="finder"><div id="frame">
+  <canvas id="live" role="img" aria-label="Viewfinder"></canvas>
+  <button id="start">Turn on camera</button>
+  <button class="sq" id="leave" aria-label="Close this picture" hidden><svg><use href="#i-close"/></svg></button>
+  <div id="blink"></div>
+</div></div>
+
+<style>
+#strip{grid-area:strip;display:flex;align-items:center;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;padding:16px 0 0;min-height:0;height:calc(var(--pic)*.77 + 30px);position:relative;-webkit-mask:linear-gradient(90deg,#0000,#000 22%,#000 78%,#0000);mask:linear-gradient(90deg,#0000,#000 22%,#000 78%,#0000)}
+#strip::-webkit-scrollbar{display:none}
+#strip::before,#strip::after{content:"";flex:none;width:calc(50% - var(--slot)/2)}
+#strip button{flex:none;width:var(--slot);height:100%;scroll-snap-align:center;scroll-snap-stop:always;display:grid;grid-template-rows:1fr 14px;place-items:center;position:relative}
+#strip button::after{content:"";width:1px;height:6px;background:#ffffff4d;align-self:end}
+#strip button::before{content:"";position:absolute;inset:-10px -30px 14px;background:radial-gradient(closest-side,#ffffff24,#0000);opacity:0;transition:opacity .3s}
+#strip button[aria-pressed=true]::before{opacity:1}#strip button[aria-pressed=true] .pic{opacity:1;scale:1}
+#mark{grid-area:strip;align-self:end;justify-self:center;width:2px;height:10px;border-radius:1px;background:var(--red);z-index:1;pointer-events:none}
+#strip .pic{position:relative;width:var(--pic);margin:0 -40px;pointer-events:none;opacity:.42;scale:.7;transform-origin:50% 95%;transition:opacity .25s,scale .28s cubic-bezier(.3,1,.4,1)}
+#name{grid-area:name;text-align:center;padding:12px 16px 0}
+#name h2{font-size:16px;font-weight:500;letter-spacing:0}#name p{margin:4px 0 0;color:var(--mid);font-size:13px}
+#mode{grid-area:mode;display:flex;justify-content:center;gap:4px;padding-top:8px}
+#mode button{height:44px;padding:0 14px;color:var(--mid);font-weight:500;font-size:13px;letter-spacing:.01em}#mode button[aria-pressed=true]{color:var(--red)}
+#dock{grid-area:dock;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;justify-items:center;padding:4px 20px max(18px,env(safe-area-inset-bottom))}
+#b-roll,#b-shelf{width:var(--side);height:var(--side);border-radius:12px;background:var(--up);display:grid;place-items:center;overflow:hidden}
+#b-roll img{width:100%;height:100%;object-fit:cover}
+#shoot{width:var(--shoot);height:var(--shoot);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle closest-side,#070708 calc(100% - 4px),#0000 calc(100% - 3.500px)),conic-gradient(from 20deg,#f7f7f5,#8f8f92 14%,#e2e2e0 27%,#77777a 41%,#f0f0ee 53%,#88888b 66%,#dededc 79%,#808083 90%,#f7f7f5);box-shadow:0 1px 0 #ffffff1f,0 6px 14px #0009}
+#shoot i{width:calc(var(--shoot) - 13px);height:calc(var(--shoot) - 13px);border-radius:50%;background:linear-gradient(170deg,#fff,#dcdcd8);box-shadow:inset 0 1px 1px #fff,inset 0 -2px 3px #0000001f,0 2px 4px #000c;transition:width .2s,height .2s,border-radius .2s,scale .09s ease-out,box-shadow .09s ease-out,filter .09s}
+#shoot:active i,.busy #shoot i{scale:.93;filter:brightness(.86);box-shadow:inset 0 3px 6px #00000059,0 0 0 #000}.video #shoot i{background:linear-gradient(170deg,#ff5a4d,#e22a1f);box-shadow:inset 0 1px 1px #ffffff73,inset 0 -2px 3px #0003,0 2px 4px #000c}.rec #shoot i{width:26px;height:26px;border-radius:7px}
+.rec #strip,.rec #mode,.rec #b-roll,.rec #b-shelf,.rec #top .sq{opacity:.25;pointer-events:none}
+/* tall frame: the picture takes the room, the cameras shrink to a row */
+.tall{--pic:min(84px,var(--p2,84px))}.tall #strip{--slot:80px;padding-top:8px;height:calc(var(--pic)*.77 + 22px)}
+.tall #cam{grid-template-rows:52px 0 minmax(0,1fr) auto auto 0 auto auto}.tall #finder{height:100%}.tall #name{padding-top:6px}.tall #frame{width:auto;height:100%;max-width:100%;aspect-ratio:9/16}
+.tall #name p{display:none}.tall #mode{padding-top:0}
+/* sideways phone or a wide window */
+@media(min-width:760px) and (orientation:landscape),(max-height:480px) and (orientation:landscape){
+  #cam,.tall #cam{max-width:1320px;padding:0 12px;column-gap:12px;grid-template:52px minmax(0,1fr) auto auto auto/minmax(0,1fr) clamp(230px,30vw,360px);grid-template-areas:"find top" "find strip" "find name" "find mode" "find dock"}
+  #finder,.tall #finder{height:100vh;height:100dvh;padding:12px 0}#frame{border-radius:10px;width:min(100%,calc((100dvh - 24px)*16/9))}
+  #strip{align-self:end}
+}
+@media(max-height:480px) and (orientation:landscape){#name p{display:none}#name{padding-top:6px}#mode{padding:0}#strip{padding:0;--pic:92px;height:calc(var(--pic)*.77 + 14px)}}
+@media(max-height:700px) and (orientation:portrait){#mode{padding-top:0}#dock{padding-bottom:12px}}
+</style>
+<div id="strip" role="group" aria-label="Swipe to change camera"></div>
+<i id="mark"></i>
+<div id="name" aria-live="polite"><h2></h2><p></p></div>
+<div id="mode" role="group" aria-label="Photo or video"><button id="m-photo" aria-pressed="true">Photo</button><button id="m-video" aria-pressed="false">Video</button></div>
+<div id="dock"><button id="b-roll" aria-label="Open your roll"><svg><use href="#i-roll"/></svg></button><button id="shoot" aria-label="Take a photo"><i></i></button><button id="b-shelf" aria-label="Open the camera shelf"><svg><use href="#i-shelf"/></svg></button></div>
+<input type="file" id="snap" accept="image/*" capture="environment" hidden aria-label="Take a photo with your phone">
+<input type="file" id="snapv" accept="video/*" capture="environment" hidden aria-label="Take a video with your phone">
+</main>
+
+<style>
+.page{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;animation:up .28s cubic-bezier(.3,.8,.3,1)}@keyframes up{from{translate:0 24px;opacity:0}}
+.page header{display:flex;align-items:center;gap:6px;padding:10px 12px;width:100%;max-width:1100px;margin:auto;flex:none}.page header h2{flex:1;font-size:22px}
+.body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px max(28px,env(safe-area-inset-bottom));width:100%;max-width:1100px;margin:auto}
+#cams{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:20px 8px;align-items:start}
+#cams button{text-align:left}
+#cams span{display:grid;align-items:end;border-radius:10px;padding:0 9px 9%;aspect-ratio:1.18;position:relative;background:linear-gradient(#0000 82%,#ffffff12 82%,#ffffff05),radial-gradient(95% 85% at 50% 0,#4a4a4f,#232326 60%,#18181a);box-shadow:inset 0 1px #ffffff2b}
+#cams span::before{content:"";position:absolute;left:16%;right:16%;bottom:9.500%;height:9%;background:radial-gradient(closest-side,#000c,#0000)}
+#cams [aria-pressed=true] span{box-shadow:inset 0 1px #ffffff2b,0 0 0 2px var(--red)}#cams [aria-pressed=true] b{color:var(--red)}
+#cams .pic{width:100%;position:relative}
+#cams b{display:block;margin-top:8px;font-size:13px;font-weight:500}#cams small{display:none}@media(min-width:700px){#cams{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
+</style>
+<section class="page" id="shelf" aria-label="Camera shelf" hidden><header><h2>Cameras</h2><button class="sq" data-shut aria-label="Back to camera"><svg><use href="#i-close"/></svg></button></header><div class="body"><div id="cams"></div></div></section>
+
+<style>
+#days h3{margin:24px 0 8px;font-size:13px;font-weight:500;color:var(--mid)}#days h3:first-child{margin-top:4px}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;align-items:start}
+.shots button{position:relative;display:block;border-radius:10px;overflow:hidden;background:var(--up)}
+.shots img{width:100%;display:block}
+.shots em{position:absolute;right:8px;bottom:7px;font-style:normal;font-size:13px;font-weight:650;background:#0c0c0dcc;border-radius:9px;padding:2px 8px;font-variant-numeric:tabular-nums}
+#none{height:100%;display:grid;place-content:center;text-align:center;gap:6px;color:var(--mid);padding:0 24px 80px}#none b{color:var(--ink);font-size:16px;font-weight:600}
+.btn{display:inline-flex;align-items:center;gap:6px;height:44px;border-radius:22px;background:var(--up);padding:0 16px 0 12px;font-weight:500;position:relative;overflow:hidden}
+.btn input{position:absolute;inset:0;opacity:0;font-size:16px;cursor:pointer}.btn:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+</style>
+<section class="page" id="roll" aria-label="Your roll" hidden><header><h2>Roll</h2><label class="btn"><svg><use href="#i-add"/></svg>Import<input type="file" id="bring" accept="image/*,video/*" aria-label="Import a photo or video"></label><button class="sq" data-shut aria-label="Back to camera"><svg><use href="#i-close"/></svg></button></header><div class="body" id="days"></div></section>
+
+<style>
+#view{z-index:20}#track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;min-height:0}#track::-webkit-scrollbar{display:none}
+#track figure{flex:none;width:100%;margin:0;padding:8px;scroll-snap-align:center;scroll-snap-stop:always;display:grid;place-items:center;height:100%}
+#track img,#track video{max-width:100%;max-height:100%;border-radius:8px;display:block;-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
+#view header{padding-bottom:4px}#view header div{flex:1;text-align:center;line-height:1.25}#view header b{display:block}#view header small{color:var(--mid);font-size:14px}
+#bar{display:flex;justify-content:center;gap:12px;padding:10px 16px max(20px,env(safe-area-inset-bottom))}
+#bar button{height:52px;min-width:130px;border-radius:26px;background:var(--up);font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px}#bar #v-save{background:var(--ink);color:var(--bg)}
+#say{position:fixed;left:50%;top:60px;translate:-50% -10px;z-index:40;background:var(--ink);color:var(--bg);border-radius:22px;min-height:44px;padding:6px 18px;font-weight:600;font-size:15px;line-height:1.3;width:max-content;max-width:calc(100% - 32px);display:flex;align-items:center;gap:14px;opacity:0;pointer-events:none;transition:opacity .2s,translate .25s}
+#say.on{opacity:1;translate:-50% 0}#say.on:has(button:not([hidden])){pointer-events:auto}#say button{color:#c81d12;font-weight:700;height:36px}
+</style>
+<section class="page" id="view" aria-label="Shot" hidden><header><button class="sq" id="v-back" aria-label="Back to roll"><svg><use href="#i-back"/></svg></button><div><b></b><small></small></div><span class="sq"></span></header><div id="track" tabindex="0" aria-label="Your shots, swipe or use arrow keys"></div><div id="bar"><button id="v-save"><svg><use href="#i-save"/></svg>Save</button><button id="v-bin"><svg><use href="#i-bin"/></svg>Delete</button></div></section>
+<div id="say" role="status"><span></span><button hidden></button></div>
+
+<script src="s3core.js"></script>
+<script src="engine.js"></script>
+<script src="tape.js"></script>
+<script src="app.js"></script>
+</body></html>
